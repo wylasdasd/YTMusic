@@ -21,8 +21,8 @@ public static class HttpExtensions
         // 1. 设置请求方式
         curl.Append($" -X {request.Method.Method}");
 
-        // 2. 设置 URL（单引号包裹，避免 $、反引号等被 shell 展开）
-        curl.Append($" '{request.RequestUri}'");
+        // 2. 设置 URL（单引号包裹并转义内部单引号，避免 $、反引号等被 shell 展开）
+        curl.Append($" '{EscapeSingleQuotes(request.RequestUri?.ToString() ?? string.Empty)}'");
 
         // 3. 处理请求头（值整体单引号包裹，内部单引号按 POSIX 规则转义）
         foreach (var header in request.Headers)
@@ -41,13 +41,13 @@ public static class HttpExtensions
             var contentType = request.Content.Headers.ContentType?.MediaType;
 
             // 如果是 JSON 或表单，使用 -d 参数
-            if (contentType != null && (contentType.Contains("json") || contentType.Contains("x-www-form-urlencoded")))
+            if (contentType != null && (contentType.Contains("json", StringComparison.OrdinalIgnoreCase) || contentType.Contains("x-www-form-urlencoded", StringComparison.OrdinalIgnoreCase)))
             {
                 // 已发送过的请求内容可能无法再次读取，失败时降级为占位提示
                 string body;
                 try
                 {
-                    body = await request.Content.ReadAsStringAsync();
+                    body = await request.Content.ReadAsStringAsync().ConfigureAwait(false);
                 }
                 catch
                 {
@@ -57,7 +57,7 @@ public static class HttpExtensions
                 curl.Append($" -d '{EscapeSingleQuotes(body)}'");
             }
             // 如果是 Multipart，建议仅打印关键字段提示（避免二进制乱码）
-            else if (contentType != null && contentType.Contains("form-data"))
+            else if (contentType != null && contentType.Contains("form-data", StringComparison.OrdinalIgnoreCase))
             {
                 curl.Append(" -F '[Multipart Content - Check Logs for Details]'");
             }

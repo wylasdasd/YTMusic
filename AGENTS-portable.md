@@ -258,9 +258,9 @@ builder.Services.AddScoped<HistoryVM>();
 ## 构建验证
 
 ```bash
-dotnet build App/App.csproj -c Debug -f net10.0-windows10.0.19041.0
+dotnet build App/App.csproj -c Debug -f net11.0-windows10.0.19041.0
 # 可执行文件被占用时：
-dotnet build App/App.csproj -c Debug -f net10.0-windows10.0.19041.0 -o App/bin/.../win-x64-temp
+dotnet build App/App.csproj -c Debug -f net11.0-windows10.0.19041.0 -o App/bin/.../win-x64-temp
 ```
 
 ---

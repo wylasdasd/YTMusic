@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk.Razor">
 
     <PropertyGroup>
-        <TargetFrameworks>net10.0-android;net10.0-ios;net10.0-maccatalyst</TargetFrameworks>
-        <TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('windows'))">$(TargetFrameworks);net10.0-windows10.0.19041.0</TargetFrameworks>
+        <TargetFrameworks>net11.0-android;net11.0-ios;net11.0-maccatalyst</TargetFrameworks>
+        <TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('windows'))">$(TargetFrameworks);net11.0-windows10.0.19041.0</TargetFrameworks>
 
         <!-- Note for MacCatalyst:
             The default runtime is maccatalyst-x64, except in Release config, in which case the default is maccatalyst-x64;maccatalyst-arm64.
@@ -49,7 +49,7 @@
     </PropertyGroup>
 
     <!-- Windows MSIX 侧载打包：发布命令
-         dotnet publish YTMusic/YTMusic.csproj -f net10.0-windows10.0.19041.0 -c Release -p:RuntimeIdentifierOverride=win-x64 -->
+         dotnet publish YTMusic/YTMusic.csproj -f net11.0-windows10.0.19041.0 -c Release -p:RuntimeIdentifierOverride=win-x64 -->
     <PropertyGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows' and '$(Configuration)' == 'Release'">
         <WindowsPackageType>MSIX</WindowsPackageType>
         <AppxPackageSigningEnabled>true</AppxPackageSigningEnabled>
@@ -65,7 +65,7 @@
         <AndroidIncludeDebugSymbols>true</AndroidIncludeDebugSymbols>
     </PropertyGroup>
 
-    <PropertyGroup Condition="'$(Configuration)|$(TargetFramework)|$(Platform)'=='Release|net10.0-android|AnyCPU'">
+    <PropertyGroup Condition="'$(Configuration)|$(TargetFramework)|$(Platform)'=='Release|net11.0-android|AnyCPU'">
       <AndroidPackageFormat>apk</AndroidPackageFormat>
     </PropertyGroup>
 
@@ -91,7 +91,7 @@
         <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
         <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
         <PackageReference Include="Microsoft.AspNetCore.Components.WebView.Maui" Version="$(MauiVersion)" />
-        <PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="10.0.0" />
+        <PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="11.0.1" />
         <PackageReference Include="MudBlazor" Version="9.0.0" />
         <PackageReference Include="YoutubeExplode" Version="6.6.3" />
     </ItemGroup>
@@ -102,13 +102,13 @@
         <ProjectReference Include="..\YTMusic.DAL\YTMusic.DAL.csproj" />
     </ItemGroup>
 
-    <ItemGroup Condition="'$(TargetFramework)' == 'net10.0-android'">
+    <ItemGroup Condition="'$(TargetFramework)' == 'net11.0-android'">
       <PackageReference Include="Xamarin.AndroidX.Media3.Common" Version="1.10.1.1" />
       <PackageReference Include="Xamarin.AndroidX.Media3.DataSource" Version="1.10.1.1" />
       <PackageReference Include="Xamarin.AndroidX.Media3.ExoPlayer" Version="1.10.1.1" />
       <PackageReference Include="Xamarin.AndroidX.Media3.Session" Version="1.10.1.1" />
       <PackageReference Include="Xamarin.AndroidX.Media3.UI" Version="1.10.1.1" />
-      <!-- MAUI 10.0.20 still transitively references Lifecycle 2.9.2.1; Media3 1.10.x needs 2.11.x -->
+      <!-- Media3 1.10.x requires Lifecycle 2.11.x; pin explicitly to avoid transitive downgrade from MAUI -->
       <PackageReference Include="Xamarin.AndroidX.Collection" Version="1.6.0.1" />
       <PackageReference Include="Xamarin.AndroidX.Collection.Jvm" Version="1.6.0.1" />
       <PackageReference Include="Xamarin.AndroidX.Collection.Ktx" Version="1.6.0.1" />

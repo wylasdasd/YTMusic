@@ -47,30 +47,3 @@ public sealed record HttpResult<T>(int Code, T? Value, string? Error)
     public static HttpResult<T> Fail(string error, int code = 500)
         => new(code, default, error);
 }
-
-/// <summary>
-/// 功能职责：兼容旧业务的结果类型；约定 Code == 0 为成功。新代码请用 <see cref="Result{T}"/> 或 <see cref="HttpResult{T}"/>。
-/// 方法群组：构建成功结果、构建失败结果。
-/// </summary>
-public sealed record BLLResult<T>(int Code, T? Value, string? Error)
-{
-    public bool IsSuccess => Code == 0;
-
-    /// <summary>
-    /// 功能作用：构建成功结果，默认业务码 0。
-    /// </summary>
-    /// <param name="value">成功时的返回值。</param>
-    /// <param name="code">业务码，默认 0。</param>
-    /// <returns>Code 为 0 的成功结果。</returns>
-    public static BLLResult<T> Ok(T value, int code = 0)
-        => new(code, value, null);
-
-    /// <summary>
-    /// 功能作用：构建失败结果，默认业务码 -1。
-    /// </summary>
-    /// <param name="error">用户可读的错误说明。</param>
-    /// <param name="code">业务码，默认 -1。</param>
-    /// <returns>失败结果。</returns>
-    public static BLLResult<T> Fail(string error, int code = -1)
-        => new(code, default, error);
-}

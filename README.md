@@ -44,7 +44,7 @@ YTMusic 是一款基于 **.NET MAUI** 和 **Blazor Hybrid** 构建的跨平台�
 
 | 类别 | 技术 |
 |------|------|
-| 框架 | .NET 10 MAUI、Blazor WebView |
+| 框架 | .NET 11 MAUI、Blazor WebView |
 | UI | MudBlazor |
 | YouTube | YoutubeExplode（搜索与流 URL 提取，无需官方 API Key） |
 | 数据 | SQLite + Dapper（`YTMusic.DAL`，经 BLL 访问） |
@@ -57,26 +57,26 @@ YTMusic 是一款基于 **.NET MAUI** 和 **Blazor Hybrid** 构建的跨平台�
 
 ### 环境要求
 
-- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
+- [.NET 11 SDK](https://dotnet.microsoft.com/download/dotnet/11.0)
 - 带有 .NET MAUI 工作负载的 Visual Studio 2022，或 VS Code + C# Dev Kit + MAUI 扩展
 
 ### 编译与运行
 
 1. 克隆此仓库。
 2. 打开 `YTMusic.slnx`。
-3. 选择目标框架（例如 `net10.0-windows10.0.19041.0` 或 `net10.0-android`）。
+3. 选择目标框架（例如 `net11.0-windows10.0.19041.0` 或 `net11.0-android`）。
 4. 编译并运行。
 
 **命令行（Windows）：**
 
 ```bash
-dotnet build YTMusic/YTMusic.csproj -c Debug -f net10.0-windows10.0.19041.0
+dotnet build YTMusic/YTMusic.csproj -c Debug -f net11.0-windows10.0.19041.0
 ```
 
 若可执行文件被占用（例如 VS 正在调试），可用临时输出目录：
 
 ```bash
-dotnet build YTMusic/YTMusic.csproj -c Debug -f net10.0-windows10.0.19041.0 -o YTMusic/bin/Debug/net10.0-windows10.0.19041.0/win-x64-temp
+dotnet build YTMusic/YTMusic.csproj -c Debug -f net11.0-windows10.0.19041.0 -o YTMusic/bin/Debug/net11.0-windows10.0.19041.0/win-x64-temp
 ```
 
 ## 项目结构

@@ -49,7 +49,7 @@ public class HttpTransportHelp
         return CreateJsonByteContent(bytes);
     }
 
-    private static ByteArrayContent CreateJsonByteContent(byte[] bytes)
+    internal static ByteArrayContent CreateJsonByteContent(byte[] bytes)
     {
         var content = new ByteArrayContent(bytes);
         content.Headers.ContentType = new MediaTypeHeaderValue("application/json")
@@ -85,18 +85,37 @@ public class HttpTransportHelp
     /// <param name="cancellationToken">取消令牌。</param>
     /// <returns>HTTP 响应。</returns>
     /// <remarks>异步：可等待。全部尝试失败则抛出。</remarks>
-    public virtual async Task<HttpResponseMessage> SendJsonPostWithRetryAsync(
+    public virtual Task<HttpResponseMessage> SendJsonPostWithRetryAsync(
         Uri uri,
         byte[] jsonBody,
         Action<HttpRequestMessage>? configure,
+        CancellationToken cancellationToken) =>
+        SendWithRetryAsync(
+            () =>
+            {
+                var request = CreateJsonPost(uri, jsonBody);
+                configure?.Invoke(request);
+                return request;
+            },
+            cancellationToken);
+
+    /// <summary>
+    /// 功能作用：发送任意 HTTP 请求；瞬时网络失败最多重试 3 次（退避 400ms×次数）。每次尝试调用工厂新建请求（multipart 等不可重放）。
+    /// </summary>
+    /// <param name="createRequest">构造待发送请求；每次尝试都会调用。</param>
+    /// <param name="cancellationToken">取消令牌。</param>
+    /// <returns>HTTP 响应。</returns>
+    /// <remarks>异步：可等待。全部尝试失败则抛出。</remarks>
+    public virtual async Task<HttpResponseMessage> SendWithRetryAsync(
+        Func<HttpRequestMessage> createRequest,
         CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(createRequest);
+
         Exception? last = null;
         for (var attempt = 1; attempt <= MaxSendAttempts; attempt++)
         {
-            using var request = CreateJsonPost(uri, jsonBody);
-            configure?.Invoke(request);
-
+            using var request = createRequest();
             try
             {
                 return await SendAsync(request, cancellationToken).ConfigureAwait(false);
@@ -108,7 +127,7 @@ public class HttpTransportHelp
             }
         }
 
-        throw last ?? new HttpRequestException("JSON POST 请求发送失败。");
+        throw last ?? new HttpRequestException("HTTP 请求发送失败。");
     }
 
     /// <summary>

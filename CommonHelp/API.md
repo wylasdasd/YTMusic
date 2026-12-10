@@ -15,7 +15,7 @@
 - [Exceptions（异常）](#exceptions)
 - [FileHelps（文件）](#filehelps)
 - [JsonHelps（JSON）](#jsonhelps)
-- [LogHelps（Serilog 全局日志）](#loghelps)
+- [LogHelps（日志脱敏）](#loghelps)
 - [NetHelps（网络）](#nethelps)
 - [StringHelps（文本）](#stringhelps)
 - [TaskHelps（异步重试）](#taskhelps)
@@ -29,7 +29,7 @@
 
 ### Result 类型（统一返回结果）
 
-库中以泛型 record 的形式提供了三种常用的结果封装：`Result<T>`、`HttpResult<T>` 与 `BLLResult<T>`。推荐优先使用 `Result<T>` 或 `HttpResult<T>`，`BLLResult<T>` 仅为兼容旧业务场景保留。
+库中以泛型 record 的形式提供了两种常用的结果封装：`Result<T>` 与 `HttpResult<T>`。
 
 #### `Result<T>`  `sealed record`
 
@@ -55,19 +55,6 @@
 | `Error` (string?) | 失败时的错误说明 |
 | `static Ok(T value, int code = 200)` | 创建成功结果，默认 code = 200 |
 | `static Fail(string error, int code = 500)` | 创建失败结果，默认 code = 500 |
-
-#### `BLLResult<T>`  `sealed record`
-
-为兼容部分业务代码保留的结果类型（不推荐新代码使用）。语义上假设 `Code == 0` 为成功，非 0 表示失败。
-
-| 成员 | 说明 |
-|:---|:---|
-| `Code` (int) | 业务码（约定 0 为成功） |
-| `IsSuccess` (bool) | `Code == 0` 表示成功 |
-| `Value` (T?) | 成功时的返回值 |
-| `Error` (string?) | 失败时的错误说明 |
-| `static Ok(T value, int code = 0)` | 创建成功结果，默认 code = 0 |
-| `static Fail(string error, int code = -1)` | 创建失败结果，默认 code = -1 |
 
 ---
 
@@ -175,6 +162,25 @@ UUID 生成结果：`Output`（每行一个的 UUID 文本）。
 ### `ColorState`  `sealed record`
 
 颜色状态：`HexDigits`、`R`/`G`/`B`/`A`（0–255）、`H`/`S`/`L`（H 0–360，S/L 0–100）。另有 `HexDisplay`（带 `#`）、`RgbaCss`、`AlphaPercent`。
+
+### `VectorSimilarity`  `static class`（命名空间暂留 `AIRouter.Tools.Coding`）
+
+向量相似度纯计算（SIMD 硬件加速 + PriorityQueue 小顶堆 Top-K）。
+
+| 方法 | 签名 | 说明 |
+|:---|:---|:---|
+| `CosineSimilarity` | `static float CosineSimilarity(IReadOnlyList<float> a, IReadOnlyList<float> b)` | 余弦相似度；维数不一致或零向量返回 0 |
+| `CosineSimilaritySpan` | `static float CosineSimilaritySpan(ReadOnlySpan<float> a, ReadOnlySpan<float> b)` | 基于 Span 的 SIMD 加速余弦相似度 |
+| `TopKIndices` | `static IReadOnlyList<int> TopKIndices(IReadOnlyList<float[]> vectors, IReadOnlyList<float> query, int k)` | 按余弦相似度降序取前 K 个索引 |
+
+### `ContextTokenEstimate`  `static class`（命名空间暂留 `AIRouter.Tools.Ai`）
+
+本地估算文本 token（汉字约 1 token，其它字符约 4 字符 1 token；不调用模型）。
+
+| 成员 | 签名 | 说明 |
+|:---|:---|:---|
+| `TokensPerImage` / `TokensPerMessage` | `const int` | 图片（170）与消息（4）粗算开销 |
+| `EstimateText` | `static int EstimateText(string? text)` | 估算文本 token 数 |
 
 ---
 
@@ -312,6 +318,42 @@ URL 编解码工具。
 | `NormalizePathForCompare` | `string NormalizePathForCompare(string? path)` | 整理成可比较路径（Trim / GetFullPath / 分隔符统一 / 去末尾分隔符）；非法路径不抛，退回斜杠统一 |
 | `TryResolveUnderRoot` | `bool TryResolveUnderRoot(string? root, string? relativePath, out string fullPath)` | 把相对路径接到根目录下；拒绝空白、非法路径和 `..` 逃逸；已是绝对路径时仍须落在根内；失败不抛，`fullPath` 为空串 |
 
+### `GlobPatternHelp`  `sealed class`
+
+DSH / ripgrep 风格 glob：无 `/` 时按任意深度文件名匹配；支持 `*` / `?` / `**` / `{a,b}`。不遍历磁盘。
+
+| 方法 | 签名 | 说明 |
+|:---|:---|:---|
+| `Parse` | `static GlobPatternHelp Parse(string pattern, bool ignoreCase)` | 编译 glob；空白 pattern 抛错 |
+| `ValidateInclude` | `static void ValidateInclude(string include)` | DSH grep 的 include：单个正向 glob；拒空白、`!` 取反、花括号外逗号列表 |
+| `IsVcsDirectoryName` | `static bool IsVcsDirectoryName(ReadOnlySpan<char> name)` | 是否为 `.git` / `.svn` / `.hg` / `.bzr` / `.jj` / `.sl` |
+| `IsMatch` | `bool IsMatch(string relativePosixPath)` | 相对 POSIX 路径是否命中 |
+| `ShouldRecurseInto` | `bool ShouldRecurseInto(string relativeDirPosix)` | 进入该目录是否还可能命中（basename-only 恒 true） |
+
+`VcsDirectoryNames`：上述 VCS 目录名列表。`BasenameOnly`：pattern 不含 `/`。
+
+### `FileSystemSearchHelp`  `static class`
+
+`FileSystemEnumerable` 惰性枚举 + 并行行扫描。不负责工作区沙箱。
+
+| 方法 | 签名 | 说明 |
+|:---|:---|:---|
+| `EnumerateFiles` | `static List<FileSearchHit> EnumerateFiles(string enumerationRoot, string workspaceRoot, GlobPatternHelp? matcher, FileEnumerateSettings settings, CancellationToken cancellationToken = default)` | 递归枚举文件；不跟随 reparse point；`IncludeHidden` 控制点文件 / Hidden 属性 |
+| `GrepFiles` | `static List<FileGrepMatch> GrepFiles(IReadOnlyList<FileSearchHit> files, string pattern, bool caseSensitive, int maxLineBytes = DefaultGrepMaxLineBytes, long maxFileBytes = 0, CancellationToken cancellationToken = default)` | 并行 .NET 正则扫行；跳过 NUL 二进制与超大文件；按路径、行号排序 |
+| `PreviewLine` | `static string PreviewLine(string line, int maxBytes)` | 按 UTF-8 码点边界截断一行 |
+
+默认上限：`DefaultGlobMaxResults` 100、`DefaultGrepMaxMatches` 250、`DefaultGrepMaxLineBytes` 2000、`DefaultTimeoutMs` 30000。`FileSearchHit` / `FileGrepMatch` 为只读 record struct；`FileEnumerateSettings` 含 `IncludeHidden` 与跳过目录/文件回调。
+
+### `GitIgnorePathHelp`  `static class`
+
+工作区 `.gitignore` 的简化匹配（`grep` 内容搜使用；`glob` 发现不使用）。
+
+| 方法 | 签名 | 说明 |
+|:---|:---|:---|
+| `LoadIgnorePatterns` | `static IReadOnlyList<string> LoadIgnorePatterns(string workspaceRoot)` | 读取根目录 `.gitignore` 非注释非空行 |
+| `IsIgnored` | `static bool IsIgnored(string relativePath, IReadOnlyList<string> patterns)` | 相对路径是否命中给定规则（简化 glob，非完整 Git 语义） |
+| `EnsureAirouterArtifactsIgnored` | `static void EnsureAirouterArtifactsIgnored(string workspaceRoot)` | 若尚未忽略，向工作区 `.gitignore` 追加 `.airouter`（检查点、命令日志等） |
+
 ### `LockFileHelper`  `static class`
 
 文件独占锁：进程内按规范化绝对路径排队，跨进程 `FileShare.None`。不解析内容，由调用方通过 `Action`/`Func` 自行处理 `FileStream`。
@@ -333,6 +375,34 @@ URL 编解码工具。
 | `ResolveAllowedReadPath` | `static string? ResolveAllowedReadPath(string root, string? requestedPath, bool allowOutsideRoot, IEnumerable<string>? allowedDirectories)` | 相对路径与主根内绝对路径优先；`allowOutsideRoot` 为 true 时再查额外目录。越界或链接逃逸返回 null |
 | `ResolveAllowedEditPath` | `static string? ResolveAllowedEditPath(string root, string requestedPath, IEnumerable<string>? allowedDirectories)` | 主根优先，否则在额外目录中解析可写路径；越界返回 null |
 | `ResolveRelativePath` | `static string? ResolveRelativePath(string root, string relativePath)` | 只接受相对路径，归一为根内绝对路径；绝对路径、越界或链接逃逸返回 null |
+
+### `TextFileEditHelp`  `static class`
+
+文本文件编码/BOM/换行检测、唯一匹配（含换行归一化）与按原样写回。供 AIRouter `edit_file` 使用。
+
+| 方法 | 签名 | 说明 |
+|:---|:---|:---|
+| `ReadProfile` | `static TextFileProfile ReadProfile(string absolutePath)` | 检测 UTF-8 BOM、换行风格与编码 |
+| `IsSupportedEditableEncoding` | `static bool IsSupportedEditableEncoding(ReadOnlySpan<byte> bytes)` | 是否为可安全编辑的 UTF-8 或 UTF-16LE/BE（含 BOM）字节 |
+| `IsUtf8` | `static bool IsUtf8(ReadOnlySpan<byte> bytes)` | 是否合法 UTF-8（含可选 UTF-8 BOM）；空文件为 true |
+| `DecodeUtf8ForRead` | `static string DecodeUtf8ForRead(ReadOnlySpan<byte> bytes)` | 按 UTF-8 解码（跳过 UTF-8 BOM，非法字节替换为 U+FFFD），换行归一为 `\n`；不写盘 |
+| `DetectLineEndingFromBytes` | `static string DetectLineEndingFromBytes(ReadOnlySpan<byte> bytes)` | 按 0x0D/0x0A 统计换行，返回 CRLF / CR / LF |
+| `TryFindUniqueMatch` | `static bool TryFindUniqueMatch(string fileLogicalText, string oldText, out int start, out int length, out TextMatchFailure? failure, out string? diagnostic)` | 字面量或归一化换行后唯一匹配；未命中时返回最接近行号片段 |
+| `DescribeOccurrences` | `static string? DescribeOccurrences(string logicalText, string oldText, int maxListedOccurrences = 5)` | 统计出现次数并按行号列出（如「出现 3 处：L12、L87、L204」）；未出现返回 null，供 not_unique 诊断 |
+| `WriteTextPreservingProfile` | `static void WriteTextPreservingProfile(string absolutePath, TextFileProfile profile, string content)` | 按原编码/BOM/换行原子写回（临时文件写入后替换） |
+| `GetEncodedByteCount` | `static int GetEncodedByteCount(string content, TextFileProfile profile)` | 计算按目标编码与换行写盘后的精确字节数（含 BOM） |
+| `TryResolveCreateTextProfile` | `static bool TryResolveCreateTextProfile(string? encodingName, out TextFileProfile profile, out string? error)` | 解析 edit_file 新建的 encoding（默认 utf-8 无 BOM；换行固定 LF） |
+| `ComputeContentHash` | `static string ComputeContentHash(string logicalText)` | SHA256 十六进制（归一化换行后），供 `expected_content_hash` |
+
+### `SearchReplaceBlockHelp`  `static class`
+
+Cline 风格 SEARCH/REPLACE 块解析与应用（`<<<<<<< SEARCH` / `=======` / `>>>>>>> REPLACE`）。供 `edit_file` 使用。
+
+| 方法 | 签名 | 说明 |
+|:---|:---|:---|
+| `TryParseBlocks` | `static bool TryParseBlocks(string diff, out IReadOnlyList<Block> blocks, out string? error)` | 解析 diff 中全部块 |
+| `TryApplyBlocks` | `static bool TryApplyBlocks(ref string fileLogicalText, IReadOnlyList<Block> blocks, out int blockIndex, out string? reason, out string? diagnostic)` | 顺序应用；每块 SEARCH 须唯一命中 |
+| `BuildSingleBlockDiff` | `static string BuildSingleBlockDiff(string search, string replace)` | 构造单块 diff 字符串 |
 
 ---
 
@@ -407,26 +477,9 @@ Markdown 围栏 JSON 提取工具：剥离代码围栏并规范化 JSON 文本�
 | `ArrayContainsString` | `bool ArrayContainsString(JsonElement parent, string name, string value, StringComparison comparison = OrdinalIgnoreCase)` | 字符串数组是否含指定值 |
 | `TryParse` | `bool TryParse(string? json, out JsonDocument? document)` | 解析 JSON 文本；空白或非法为 false，成功时调用方 Dispose |
 
----
+### `ToolSchemaBinder`  `static class`（命名空间暂留 `AIRouter.Tools.Tooling`）
 
-## LogHelps
-
-### `LogHelp`  `static class`
-
-Serilog 全局日志装配：按天滚动文件为主，控制台 / Debug 可选，Microsoft / System 命名空间降级降噪；不负责业务埋点与 DI 注册（宿主自行 `builder.Logging.AddSerilog(...)`）。
-
-| 成员 | 签名 | 说明 |
-|:---|:---|:---|
-| `LogOutputTemplate` | `const string` | 默认输出模板（本地时间 / 三位级别 / SourceContext / 消息 / 异常） |
-| `CreateFileLogger` | `static Serilog.ILogger CreateFileLogger(string logDirectory, string applicationName, LogEventLevel minimumLevel = Information, LogEventLevel frameworkMinimumLevel = Warning, bool console = false, bool debug = false, int retainedFileCountLimit = 14, Action<LoggerConfiguration>? configure = null)` | 装配并返回 Logger（产出 `{dir}/{app}-yyyyMMdd.log`，目录自动创建）；不改静态 `Log.Logger`，由调用方赋值 |
-| `CreateLoggerFactory` | `static ILoggerFactory CreateLoggerFactory(bool dispose = false)` | 把当前 `Log.Logger` 包成 MEL 工厂（无 DI 容器 / 测试用） |
-
-典型接线（MAUI 宿主）：
-
-```csharp
-Log.Logger = LogHelp.CreateFileLogger(logDir, "airouter", debug: true);
-builder.Logging.AddSerilog(dispose: true);   // 退出时随宿主释放并刷新文件
-```
+从强类型 record 参数定义与 `[ToolParam]` 特性自动生成工具 JSON Schema，并支持从 `JsonElement` 强类型绑定回 record。
 
 ---
 
@@ -447,6 +500,7 @@ HTTP 错误响应消息提取工具：从 JSON 错误体提取用户可读消息
 | 方法 | 签名 | 说明 |
 |:---|:---|:---|
 | `FormatFailure` | `string FormatFailure(string prefix, HttpStatusCode code, string responseText)` | 拼接用户可读失败消息：能提取到消息时为「prefix：HTTP 500，detail」，否则「prefix：HTTP 500。」 |
+| `FormatFailureWithRawBody` | `string FormatFailureWithRawBody(string prefix, HttpStatusCode code, string responseText)` | 拼接「prefix：HTTP 状态码」并附完整响应正文（不做 JSON 字段裁剪） |
 | `TryExtractMessage` | `string? TryExtractMessage(string responseText)` | 依次识别 `error`（字符串）、`error.message`（嵌套对象）、`message`（字符串）；解析失败或无匹配返回 null |
 | `FormatExceptionChain` | `string FormatExceptionChain(Exception ex, string separator = " → ")` | 聚合异常链消息（跳过空消息与相邻重复），全部为空时返回异常类型名 |
 
@@ -491,6 +545,7 @@ HTTP JSON 传输工具：共享连接池的 `HttpClient` 工厂、JSON POST 构�
 | `CreateJsonContent<T>` | `ByteArrayContent CreateJsonContent<T>(T payload)` | 序列化为 UTF-8 JSON 内容（`application/json; charset=utf-8`） |
 | `CreateJsonPost` | `HttpRequestMessage CreateJsonPost(Uri uri, byte[] jsonBody)` | 构建 JSON POST 请求（HTTP/1.1 优先，允许降级） |
 | `SendJsonPostWithRetryAsync` | `virtual Task<HttpResponseMessage> SendJsonPostWithRetryAsync(Uri, byte[], Action<HttpRequestMessage>?, CancellationToken)` | 发送 JSON POST，瞬时网络失败最多重试 3 次（退避 400ms×次数）；可在派生类中重写 |
+| `SendWithRetryAsync` | `virtual Task<HttpResponseMessage> SendWithRetryAsync(Func<HttpRequestMessage>, CancellationToken)` | 发送任意 HTTP 请求（如 multipart）；每次尝试由工厂新建请求；瞬时网络失败最多重试 3 次（退避 400ms×次数） |
 | `ReadBodyAsync` | `virtual Task<string> ReadBodyAsync(HttpResponseMessage response, CancellationToken ct)` | 流式读取响应体为文本；可在派生类中重写 |
 | `SendAsync` | `virtual Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct = default)` | 发送原始 HTTP 请求；可在派生类中重写 |
 | `SendAsync` | `virtual Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, HttpCompletionOption completionOption, CancellationToken ct = default)` | 同上，可指定 `ResponseHeadersRead` 以便流式读 body |
@@ -525,93 +580,29 @@ IPv4 子网计算器：由 IP + CIDR/掩码计算网络地址、广播地址、�
 
 子网计算结果：`Address`、`IntegerValue`、`HexValue`、`SubnetMask`、`WildcardMask`、`NetworkAddress`、`BroadcastAddress`、`FirstHost`、`LastHost`、`HostCount`、`Cidr`。
 
-### `HttpExec`  `abstract class`
-
-HTTP 发送公共核心：组请求、超时发送、读响应。不负责提供 `HttpClient`（由子类实现 `GetClient()`），可选日志。无重试（瞬时重试见 `HttpTransportHelp`）。
-
-`StringBodyHttpService`（`IHttpService`）接收已准备好的 JSON 字符串；`TypedBodyHttpService`（`ITypedHttpService`）在内部把对象序列化成 JSON。具体入口：`RequestHelp` / `HttpClientFactoryService`、`TypedRequestHelp` / `TypedHttpClientFactoryService`。
-
-### `RequestHelp`  `class : StringBodyHttpService`
-
-使用调用方提供的 `HttpClient` 的快捷请求工具；实现 `IHttpService`，不依赖 `IHttpClientFactory` 和日志服务。
-请求体参数使用已准备好的 JSON 字符串或表单字典，泛型参数 `T` 表示响应类型而不是请求体类型。
-所有发送方法为 `virtual`，支持继承重写，也可手动创建。
-
-| 方法 | 签名 | 说明 |
-|:---|:---|:---|
-| `RequestHelp` | `RequestHelp(HttpClient httpClient)` | 注入 `HttpClient` 创建请求服务 |
-| `SendRequestAsync` | `virtual Task<int> SendRequestAsync(HttpMethod method, string url, string body, Action<HttpRequestHeaders>? action)` | 使用 JSON 请求体发送指定 HTTP 方法并返回状态码；可在派生类中重写 |
-| `PostRequestAsync<T>` | `virtual Task<T?> PostRequestAsync<T>(string url, string body, int timeoutSeconds, Action<HttpRequestHeaders>? action) where T : class` | 发送 JSON POST 请求并将响应反序列化为 `T`；`T` 为 `string` 时直接返回响应文本 |
-| `PutRequestAsync<T>` | `virtual Task<T?> PutRequestAsync<T>(string url, string body, int timeoutSeconds, Action<HttpRequestHeaders>? action) where T : class` | 发送 JSON PUT 请求并将响应反序列化为 `T` |
-| `DeleteRequestAsync<T>` | `virtual Task<T?> DeleteRequestAsync<T>(string url, int timeoutSeconds, Action<HttpRequestHeaders>? action) where T : class` | 发送无请求体的 DELETE 请求并将响应反序列化为 `T` |
-| `GetRequestAsync<T>` | `virtual Task<T?> GetRequestAsync<T>(string url, int timeoutSeconds, Action<HttpRequestHeaders>? action) where T : class` | 发送无请求体的 GET 请求并将响应反序列化为 `T` |
-| `PostFormRequestAsync<T>` | `virtual Task<T?> PostFormRequestAsync<T>(string url, Dictionary<string, object> formData, Action<HttpRequestHeaders>? action, int timeoutSeconds) where T : class` | 发送 `application/x-www-form-urlencoded` 表单并将响应反序列化为 `T` |
-| `SendAsync` | `virtual Task<HttpResponseMessage> SendAsync(HttpMethod method, string url, string? body, string? mediaType, int timeoutSeconds, Action<HttpRequestHeaders>? action, CancellationToken cancellationToken)` | 发送原始 HTTP 请求并返回 `HttpResponseMessage`；异常直接抛出，响应由调用方读取并释放 |
-
-### `TypedHttpClientFactoryService`  `class : TypedBodyHttpService`
-
-强类型 JSON 请求工具。请求方法接收 `TRequest` 对象并在内部序列化，不需要调用方手动准备 `body` 字符串；响应使用 `TResponse` 反序列化。
-通过 `IHttpClientFactory` 创建客户端，通过 `ILogger<ITypedHttpService>` 记录超时和异常。
-
-| 方法 | 签名 | 说明 |
-|:---|:---|:---|
-| `TypedHttpClientFactoryService` | `TypedHttpClientFactoryService(IHttpClientFactory httpClientFactory, ILogger<ITypedHttpService> logger)` | 注入 HTTP 客户端工厂和日志服务 |
-| `SendRequestAsync<TRequest>` | `virtual Task<int> SendRequestAsync<TRequest>(HttpMethod method, string url, TRequest requestBody, Action<HttpRequestHeaders>? action)` | 使用强类型请求对象发送 JSON 请求，只返回 HTTP 状态码 |
-| `PostRequestAsync<TRequest, TResponse>` | `virtual Task<TResponse?> PostRequestAsync<TRequest, TResponse>(string url, TRequest requestBody, int timeoutSeconds, Action<HttpRequestHeaders>? action) where TResponse : class` | 使用强类型请求对象发送 JSON POST，并将响应反序列化为 `TResponse` |
-| `PutRequestAsync<TRequest, TResponse>` | `virtual Task<TResponse?> PutRequestAsync<TRequest, TResponse>(string url, TRequest requestBody, int timeoutSeconds, Action<HttpRequestHeaders>? action) where TResponse : class` | 使用强类型请求对象发送 JSON PUT，并将响应反序列化为 `TResponse` |
-| `DeleteRequestAsync<TResponse>` | `virtual Task<TResponse?> DeleteRequestAsync<TResponse>(string url, int timeoutSeconds, Action<HttpRequestHeaders>? action) where TResponse : class` | 发送 DELETE 请求并将响应反序列化为 `TResponse` |
-| `GetRequestAsync<TResponse>` | `virtual Task<TResponse?> GetRequestAsync<TResponse>(string url, int timeoutSeconds, Action<HttpRequestHeaders>? action) where TResponse : class` | 发送 GET 请求并将响应反序列化为 `TResponse` |
-| `PostFormRequestAsync<TResponse>` | `virtual Task<TResponse?> PostFormRequestAsync<TResponse>(string url, Dictionary<string, object> formData, Action<HttpRequestHeaders>? action, int timeoutSeconds) where TResponse : class` | 发送 urlencoded 表单并将响应反序列化为 `TResponse` |
-| `SendAsync<TRequest>` | `virtual Task<HttpResponseMessage> SendAsync<TRequest>(HttpMethod method, string url, TRequest? requestBody, string? mediaType, int timeoutSeconds, Action<HttpRequestHeaders>? action, CancellationToken cancellationToken)` | 使用强类型请求对象发送原始 HTTP 请求 |
-
-### `TypedRequestHelp`  `class : TypedBodyHttpService`
-
-强类型 JSON 请求工具。请求方法接收 `TRequest` 对象并在内部序列化，不需要调用方手动准备 `body` 字符串；响应使用 `TResponse` 反序列化。
-使用构造函数注入的 `HttpClient`，适用于无需 `IHttpClientFactory` 和日志服务的简单场景。
-
-| 方法 | 签名 | 说明 |
-|:---|:---|:---|
-| `TypedRequestHelp` | `TypedRequestHelp(HttpClient httpClient)` | 注入 `HttpClient` 创建请求服务 |
-| `SendRequestAsync<TRequest>` | `virtual Task<int> SendRequestAsync<TRequest>(HttpMethod method, string url, TRequest requestBody, Action<HttpRequestHeaders>? action)` | 使用强类型请求对象发送 JSON 请求，只返回 HTTP 状态码 |
-| `PostRequestAsync<TRequest, TResponse>` | `virtual Task<TResponse?> PostRequestAsync<TRequest, TResponse>(string url, TRequest requestBody, int timeoutSeconds, Action<HttpRequestHeaders>? action) where TResponse : class` | 使用强类型请求对象发送 JSON POST，并将响应反序列化为 `TResponse` |
-| `PutRequestAsync<TRequest, TResponse>` | `virtual Task<TResponse?> PutRequestAsync<TRequest, TResponse>(string url, TRequest requestBody, int timeoutSeconds, Action<HttpRequestHeaders>? action) where TResponse : class` | 使用强类型请求对象发送 JSON PUT，并将响应反序列化为 `TResponse` |
-| `DeleteRequestAsync<TResponse>` | `virtual Task<TResponse?> DeleteRequestAsync<TResponse>(string url, int timeoutSeconds, Action<HttpRequestHeaders>? action) where TResponse : class` | 发送 DELETE 请求并将响应反序列化为 `TResponse` |
-| `GetRequestAsync<TResponse>` | `virtual Task<TResponse?> GetRequestAsync<TResponse>(string url, int timeoutSeconds, Action<HttpRequestHeaders>? action) where TResponse : class` | 发送 GET 请求并将响应反序列化为 `TResponse` |
-| `PostFormRequestAsync<TResponse>` | `virtual Task<TResponse?> PostFormRequestAsync<TResponse>(string url, Dictionary<string, object> formData, Action<HttpRequestHeaders>? action, int timeoutSeconds) where TResponse : class` | 发送 urlencoded 表单并将响应反序列化为 `TResponse` |
-| `SendAsync<TRequest>` | `virtual Task<HttpResponseMessage> SendAsync<TRequest>(HttpMethod method, string url, TRequest? requestBody, string? mediaType, int timeoutSeconds, Action<HttpRequestHeaders>? action, CancellationToken cancellationToken)` | 使用强类型请求对象发送原始 HTTP 请求 |
-
-### `ITypedHttpService`  `interface`
-
-强类型 JSON 请求服务接口。`TRequest` 表示请求对象类型，`TResponse` 表示响应类型；实现类可使用 `IHttpClientFactory` 和日志服务，也可直接使用调用方提供的 `HttpClient`。
-
-| 方法 | 签名 | 说明 |
-|:---|:---|:---|
-| `SendRequestAsync<TRequest>` | `Task<int> SendRequestAsync<TRequest>(HttpMethod method, string url, TRequest requestBody, Action<HttpRequestHeaders>? action)` | 使用强类型请求对象发送请求，只返回 HTTP 状态码 |
-| `PostRequestAsync<TRequest, TResponse>` | `Task<TResponse?> PostRequestAsync<TRequest, TResponse>(string url, TRequest requestBody, int timeoutSeconds, Action<HttpRequestHeaders>? action) where TResponse : class` | 使用强类型请求对象发送 JSON POST |
-| `PutRequestAsync<TRequest, TResponse>` | `Task<TResponse?> PutRequestAsync<TRequest, TResponse>(string url, TRequest requestBody, int timeoutSeconds, Action<HttpRequestHeaders>? action) where TResponse : class` | 使用强类型请求对象发送 JSON PUT |
-| `DeleteRequestAsync<TResponse>` | `Task<TResponse?> DeleteRequestAsync<TResponse>(string url, int timeoutSeconds, Action<HttpRequestHeaders>? action) where TResponse : class` | 发送 DELETE 请求并反序列化响应 |
-| `GetRequestAsync<TResponse>` | `Task<TResponse?> GetRequestAsync<TResponse>(string url, int timeoutSeconds, Action<HttpRequestHeaders>? action) where TResponse : class` | 发送 GET 请求并反序列化响应 |
-| `PostFormRequestAsync<TResponse>` | `Task<TResponse?> PostFormRequestAsync<TResponse>(string url, Dictionary<string, object> formData, Action<HttpRequestHeaders>? action, int timeoutSeconds) where TResponse : class` | 发送 urlencoded 表单并反序列化响应 |
-| `SendAsync<TRequest>` | `Task<HttpResponseMessage> SendAsync<TRequest>(HttpMethod method, string url, TRequest? requestBody, string? mediaType, int timeoutSeconds, Action<HttpRequestHeaders>? action, CancellationToken cancellationToken)` | 使用强类型请求对象发送原始请求 |
-
 ### `IHttpService`  `interface`
 
-HTTP 请求服务接口。`T` 表示响应类型；请求体由调用方以 JSON 字符串或表单字典提供。
-`HttpClientFactoryService` 使用 `IHttpClientFactory`，`RequestHelp` 使用构造函数注入的 `HttpClient`。
+通用 HTTP 请求服务接口。统一支持强类型 JSON（紧凑 UTF-8）、字符串、表单与任意 `HttpContent`，以及 AOT 安全的 `JsonTypeInfo<T>` 重载。所有反序列化请求返回 `HttpResult<T>`（保留 HTTP 状态码与提取后的错误详情；调用方取消时抛出 `OperationCanceledException`）；需要原始流式响应时使用 `SendRawAsync`。
 
 | 方法 | 签名 | 说明 |
 |:---|:---|:---|
-| `PostRequestAsync<T>` | `Task<T?> PostRequestAsync<T>(string url, string body, int timeoutSeconds, Action<HttpRequestHeaders>? action) where T : class` | POST JSON 请求并将响应反序列化为 `T` |
-| `PutRequestAsync<T>` | `Task<T?> PutRequestAsync<T>(string url, string body, int timeoutSeconds, Action<HttpRequestHeaders>? action) where T : class` | PUT JSON 请求并将响应反序列化为 `T` |
-| `DeleteRequestAsync<T>` | `Task<T?> DeleteRequestAsync<T>(string url, int timeoutSeconds, Action<HttpRequestHeaders>? action) where T : class` | DELETE 请求并将响应反序列化为 `T`；请求不包含请求体 |
-| `GetRequestAsync<T>` | `Task<T?> GetRequestAsync<T>(string url, int timeoutSeconds, Action<HttpRequestHeaders>? action) where T : class` | GET 请求并将响应反序列化为 `T`；请求不包含请求体 |
-| `PostFormRequestAsync<T>` | `Task<T?> PostFormRequestAsync<T>(string url, Dictionary<string, object> formData, Action<HttpRequestHeaders>? action, int timeoutSeconds) where T : class` | POST `application/x-www-form-urlencoded` 表单并将响应反序列化为 `T` |
-| `SendAsync` | `Task<HttpResponseMessage> SendAsync(HttpMethod method, string url, string? body, string? mediaType, int timeoutSeconds, Action<HttpRequestHeaders>? action, CancellationToken cancellationToken)` | 发送原始请求返回 `HttpResponseMessage`：不吞异常、不反序列化，超时/网络错误直接抛出，响应由调用方释放 |
-| `SendRequestAsync` | `Task<int> SendRequestAsync(HttpMethod method, string url, string body, Action<HttpRequestHeaders>? action)` | 使用 JSON 请求体发送指定 HTTP 方法，只返回状态码 |
+| `SendAsync<TResponse>` | `Task<HttpResult<TResponse>> SendAsync<TResponse>(HttpMethod method, string url, HttpContent? content = null, Action<HttpRequestMessage>? configure = null, TimeSpan? timeout = null, CancellationToken cancellationToken = default)` | 核心发送并反序列化（`TResponse` 为 `string` 时直接返回正文）；另提供 `JsonTypeInfo<TResponse>` AOT 安全重载 |
+| `GetAsync<TResponse>` | `Task<HttpResult<TResponse>> GetAsync<TResponse>(string url, Action<HttpRequestMessage>? configure = null, TimeSpan? timeout = null, CancellationToken cancellationToken = default)` | GET 请求并反序列化；另提供 `JsonTypeInfo<TResponse>` 重载 |
+| `DeleteAsync<TResponse>` | `Task<HttpResult<TResponse>> DeleteAsync<TResponse>(string url, Action<HttpRequestMessage>? configure = null, TimeSpan? timeout = null, CancellationToken cancellationToken = default)` | DELETE 请求并反序列化 |
+| `PostJsonAsync<TRequest, TResponse>` | `Task<HttpResult<TResponse>> PostJsonAsync<TRequest, TResponse>(string url, TRequest body, Action<HttpRequestMessage>? configure = null, TimeSpan? timeout = null, CancellationToken cancellationToken = default)` | 强类型紧凑 UTF-8 JSON POST；另提供 `JsonTypeInfo<TRequest>` + `JsonTypeInfo<TResponse>` AOT 安全重载 |
+| `PutJsonAsync<TRequest, TResponse>` | `Task<HttpResult<TResponse>> PutJsonAsync<TRequest, TResponse>(string url, TRequest body, Action<HttpRequestMessage>? configure = null, TimeSpan? timeout = null, CancellationToken cancellationToken = default)` | 强类型紧凑 UTF-8 JSON PUT |
+| `PatchJsonAsync<TRequest, TResponse>` | `Task<HttpResult<TResponse>> PatchJsonAsync<TRequest, TResponse>(string url, TRequest body, Action<HttpRequestMessage>? configure = null, TimeSpan? timeout = null, CancellationToken cancellationToken = default)` | 强类型紧凑 UTF-8 JSON PATCH |
+| `PostStringAsync<TResponse>` | `Task<HttpResult<TResponse>> PostStringAsync<TResponse>(string url, string body, string mediaType = "application/json", Action<HttpRequestMessage>? configure = null, TimeSpan? timeout = null, CancellationToken cancellationToken = default)` | 发送字符串请求体 POST |
+| `PostFormAsync<TResponse>` | `Task<HttpResult<TResponse>> PostFormAsync<TResponse>(string url, IEnumerable<KeyValuePair<string, string?>> formData, Action<HttpRequestMessage>? configure = null, TimeSpan? timeout = null, CancellationToken cancellationToken = default)` | 发送 `application/x-www-form-urlencoded` 表单 POST |
+| `SendStatusAsync` | `Task<int> SendStatusAsync(HttpMethod method, string url, HttpContent? content = null, Action<HttpRequestMessage>? configure = null, TimeSpan? timeout = null, CancellationToken cancellationToken = default)` | 发送请求并仅返回 HTTP 状态码 |
+| `SendRawAsync` | `Task<HttpResponseMessage> SendRawAsync(HttpMethod method, string url, HttpContent? content = null, Action<HttpRequestMessage>? configure = null, TimeSpan? timeout = null, HttpCompletionOption completionOption = ResponseContentRead, CancellationToken cancellationToken = default)` | 发送原始请求返回 `HttpResponseMessage`（不吞异常、不反序列化，响应由调用方释放） |
 
-### `HttpClientFactoryService`  `class : StringBodyHttpService`
+### `RequestHelp`  `class : IHttpService`
 
-`IHttpService` 的默认实现：封装 POST/PUT/DELETE/GET/表单 POST，超时或异常时返回 default 并记录日志。`T` 为 `string` 时直接返回响应文本。需要原始响应（错误体、状态码、流式读取）时用 `SendAsync`，异常直接抛出、不记录不吞。
+`IHttpService` 默认实现，不依赖日志框架，不做隐式重试（瞬时重试见 `HttpTransportHelp`）。支持两种构造：
+
+- `RequestHelp(HttpClient httpClient, JsonSerializerOptions? serializeOptions = null, JsonSerializerOptions? deserializeOptions = null, TimeSpan? defaultTimeout = null)`
+- `RequestHelp(IHttpClientFactory httpClientFactory, string? clientName = null, JsonSerializerOptions? serializeOptions = null, JsonSerializerOptions? deserializeOptions = null, TimeSpan? defaultTimeout = null)`
 
 ### `WebPageClient`  `sealed class`
 
@@ -677,6 +668,9 @@ HTML 转纯文本工具：按标签粗切（不做完整 DOM 解析），丢脚�
 | `SortDesc` | `static Result<TextLinesOperationResult> SortDesc(string? text, bool trimLines, bool ignoreEmptyLines, bool ignoreCase)` | 按字典序降序排序 |
 | `RemoveEmptyLines` | `static Result<TextLinesOperationResult> RemoveEmptyLines(string? text, bool trimLines)` | 移除所有空白行 |
 | `TrimOnly` | `static Result<TextLinesOperationResult> TrimOnly(string? text)` | 裁剪每行首尾空白（保留空行） |
+| `WrapLongLines` | `static string WrapLongLines(string? text, int maxChars)` | 超长行按 UTF-16 安全边界折行，优先在空白/标点后断开；统一 `\n` |
+| `AdjustUtf16Length` | `static int AdjustUtf16Length(string text, int length)` | 把长度收到不切断代理对的 UTF-16 边界 |
+| `ClipUtf16` | `static string ClipUtf16(string? text, int maxLength)` | 按 UTF-16 安全边界截断，不加省略号 |
 
 ### `TextLineStats`  `sealed record`
 
@@ -694,6 +688,28 @@ HTML 转纯文本工具：按标签粗切（不做完整 DOM 解析），丢脚�
 |:---|:---|:---|
 | `NormalizeSymbolsToAscii` | `static string NormalizeSymbolsToAscii(string? text, bool removeSpaces)` | 归一化 OCR 文本：先 FormKC 归一化，再映射中文标点为英文标点；可选去除空格 |
 | `NormalizeSymbolsToFullWidth` | `static string NormalizeSymbolsToFullWidth(string? text, bool convertSpaces)` | ASCII 可打印字符转全角，并将常见英文标点映射为中文标点；可选将空格转为全角空格 |
+
+### `WorkspaceTextChunker`  `static class`（命名空间暂留 `AIRouter.Tools.Coding`）
+
+按行与字符上限将文本切分为带行号的重叠块（返回 `WorkspaceTextChunk(RelativePath, StartLine, EndLine, Text)`）。
+
+| 方法 | 签名 | 说明 |
+|:---|:---|:---|
+| `Chunk` | `static IReadOnlyList<WorkspaceTextChunk> Chunk(string relativePath, string content, int maxChunkCharacters = 2000, int overlapLines = 8)` | 按行切分文本块（字符上限 200–8000，重叠行 0–40） |
+
+---
+
+## LogHelps
+
+### `LogTextSanitizer`  `static partial class`
+
+日志文本密钥遮蔽与按 UTF-16 安全边界的超长截断（不写文件、不依赖任何日志框架）。
+
+| 方法 | 签名 | 说明 |
+|:---|:---|:---|
+| `MaskSecrets` | `static string MaskSecrets(string? text)` | 遮蔽 Authorization / Bearer / 常见键值与 JSON 密钥字段（apiKey/token/password/secret/cookie 等） |
+| `TruncateForLog` | `static string TruncateForLog(string? text, bool verbose, int maxChars = 4000)` | 非详细模式下按 UTF-16 安全边界截断超长正文并附原文长度说明 |
+| `SanitizeForLog` | `static string SanitizeForLog(string? text, bool verbose, int maxChars = 4000)` | 先窗口脱敏再截断（超大文本不跑全量正则） |
 
 ---
 
@@ -788,11 +804,11 @@ stdio MCP（Model Context Protocol）客户端：spawn 子进程后按 JSON-RPC 
 
 ### `McpServerOptions`  `sealed record`
 
-Cursor 兼容的外部 MCP Server 启动配置：`Command`、`Args`、`WorkingDirectory`（可选）、`Enabled`（默认 true）。
+外部 MCP Server 启动配置：`Command`、`Args`、`WorkingDirectory`（可选）、`Enabled`（默认 true）。
 
 ### `McpConfiguration`  `sealed record`
 
-Cursor 兼容的 MCP 配置文件：`McpServers`（server 名 → 启动配置字典）。
+MCP 配置文件：`McpServers`（server 名 → 启动配置字典）。
 
 ### `McpToolInfo`  `sealed record`
 

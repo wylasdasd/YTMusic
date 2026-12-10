@@ -9,7 +9,7 @@
                 "build",
                 "${workspaceFolder}/YTMusic/YTMusic.csproj",
                 "-f",
-                "net10.0-windows10.0.19041.0",
+                "net11.0-windows10.0.19041.0",
                 "/property:GenerateFullPaths=true",
                 "/consoleloggerparameters:NoSummary;ForceNoAlign"
             ],
@@ -35,7 +35,7 @@
                 "publish",
                 "${workspaceFolder}/YTMusic/YTMusic.csproj",
                 "-f",
-                "net10.0-windows10.0.19041.0",
+                "net11.0-windows10.0.19041.0",
                 "/property:GenerateFullPaths=true",
                 "/consoleloggerparameters:NoSummary;ForceNoAlign"
             ],
@@ -51,7 +51,7 @@
                 "--project",
                 "${workspaceFolder}/YTMusic/YTMusic.csproj",
                 "-f",
-                "net10.0-windows10.0.19041.0"
+                "net11.0-windows10.0.19041.0"
             ],
             "problemMatcher": "$msCompile"
         }

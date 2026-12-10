@@ -41,7 +41,7 @@ memory-bank/（决策、进度、播放架构文档）
 
 | 项 | 要求 |
 |----|------|
-| TFM | `net10.0-android` / `ios` / `maccatalyst` / `windows10.0.19041.0` |
+| TFM | `net11.0-android` / `ios` / `maccatalyst` / `windows10.0.19041.0` |
 | 职责 | Blazor 页面、ViewModel、平台适配器、播放管线、UI 偏好与窗口壳层 |
 | 全局入口 | `AppGlobal.cs`：存储路径、UI 偏好键、播放诊断标识、`Runtime.Services` |
 | ViewLogic（*VM.cs） | 与对应 `.razor` 同目录（`Components/Pages/` 或 `Components/Layout/`）；**共享** VM 放 `ViewModels.Shared/`（如 `PlayerVM`、`ViewModelBase`、`ThemePresets`）；继承 `ViewModelBase`（`ObservableObject` + Blazor `StateHasChanged` 桥接）；命令用 **CommunityToolkit.Mvvm** `[RelayCommand]` / `[ObservableProperty]` |
@@ -59,7 +59,7 @@ memory-bank/（决策、进度、播放架构文档）
 
 | 项 | 要求 |
 |----|------|
-| TFM | `net10.0` 类库 |
+| TFM | `net11.0` 类库 |
 | 职责 | 业务规则、任务队列、YouTube/AList 编排；通过仓储接口访问数据 |
 | 全局入口 | `AppGlobal.cs`：数据库文件名、传输阈值、AList/网络常量、`Runtime` 冷却状态 |
 | 接口 | `Abstractions/`：`I*Service`；`Abstractions/Data/`：`I*Repository` |
@@ -78,12 +78,12 @@ memory-bank/（决策、进度、播放架构文档）
 
 | 项 | 要求 |
 |----|------|
-| TFM | `net10.0` 类库 |
+| TFM | `net11.0` 类库 |
 | 职责 | SQLite 连接、表结构迁移、Dapper 读写 |
 | 实现 | `Repositories/`：`FavoriteRepository`、`DownloadedTrackRepository` |
 | 基础设施 | `Infrastructure/`：`SqliteConnectionFactory`、`SqliteBootstrap`、`SqliteSchemaMigration` |
 | 接口归属 | 仓储接口定义在 **BLL** `Abstractions/Data/`，DAL 只提供实现 |
-| NuGet | `Dapper`、`Microsoft.Data.Sqlite`、`SQLitePCLRaw.bundle_e_sqlite3`（当前 3.0.3） |
+| NuGet | `Dapper`、`Microsoft.Data.Sqlite`、`SQLitePCLRaw.bundle_e_sqlite3`（当前 3.0.5） |
 | DI | `DalServiceCollectionExtensions.AddYTMusicDal()` |
 
 **禁止：** 业务判断、MAUI API、直接供 UI 调用；新增表/列须走 `SqliteSchemaMigration.EnsureColumn()`（`PRAGMA table_info` 防重复 `ALTER`）。
@@ -92,7 +92,7 @@ memory-bank/（决策、进度、播放架构文档）
 
 | 项 | 要求 |
 |----|------|
-| TFM | `net10.0` 类库 |
+| TFM | `net11.0` 类库 |
 | 职责 | 与业务无关的通用工具：文件、字符串、JSON、时间、网络请求等 |
 | 引用 | 不引用 YTMusic / BLL / DAL |
 | 设计时 | **不要**在仓库根放 `Directory.Build.props`（会污染 CommonHelp 的 TFM 还原） |
@@ -139,9 +139,9 @@ memory-bank/（决策、进度、播放架构文档）
 
 ## 构建与验证
 
-- Windows 快速构建：`dotnet build YTMusic/YTMusic.csproj -c Debug -f net10.0-windows10.0.19041.0`
+- Windows 快速构建：`dotnet build YTMusic/YTMusic.csproj -c Debug -f net11.0-windows10.0.19041.0`
 - 若可执行文件被占用（VS 正在调试），使用临时输出验证：
-  - `dotnet build YTMusic/YTMusic.csproj -c Debug -f net10.0-windows10.0.19041.0 -o YTMusic/bin/Debug/net10.0-windows10.0.19041.0/win-x64-temp`
+  - `dotnet build YTMusic/YTMusic.csproj -c Debug -f net11.0-windows10.0.19041.0 -o YTMusic/bin/Debug/net11.0-windows10.0.19041.0/win-x64-temp`
 - 设计时 TFM 限制仅在 `YTMusic/Directory.Build.props`；**不要**在仓库根放 `Directory.Build.props`。
 
 ---

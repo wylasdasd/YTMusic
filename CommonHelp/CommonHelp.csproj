@@ -1,7 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <IsAotCompatible>true</IsAotCompatible>
@@ -10,17 +10,11 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- IHttpService 所需的 IHttpClientFactory / ILogger 抽象 -->
-    <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.10" />
+    <!-- IHttpService 所需的 IHttpClientFactory 抽象 -->
+    <PackageReference Include="Microsoft.Extensions.Http" Version="11.0.0" />
     <!-- ScheduleTimingHelp 的 Cron 表达式计算 -->
-    <PackageReference Include="Cronos" Version="0.9.0" />
-    <PackageReference Include="Serilog" Version="4.4.0" />
-    <PackageReference Include="Serilog.Extensions.Logging" Version="10.0.0" />
-    <PackageReference Include="Serilog.Sinks.Console" Version="6.1.1" />
-    <PackageReference Include="Serilog.Sinks.Debug" Version="3.0.0" />
-    <PackageReference Include="Serilog.Sinks.File" Version="7.0.0" />
-    <!-- GBK/Big5 等 CodePages 编码由 net10.0 共享框架内置（CodePagesEncodingProvider），无需单独引用包；
-         Serilog 全局日志由 LogHelps/LogHelp 装配（Mapperly 已移除）。 -->
+    <PackageReference Include="Cronos" Version="0.13.0" />
+    <!-- GBK/Big5 等 CodePages 编码由 net11.0 共享框架内置（CodePagesEncodingProvider），无需单独引用包。 -->
   </ItemGroup>
 
 </Project>

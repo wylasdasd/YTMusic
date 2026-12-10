@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Text;
 
 namespace CommonHelp;
@@ -91,21 +92,28 @@ public sealed class WebPageClient
 
     private static async Task<byte[]> ReadBoundedAsync(Stream stream, CancellationToken cancellationToken)
     {
-        var buffer = new byte[ReadBufferSize];
-        using var memory = new MemoryStream();
-        while (memory.Length < MaxRawBytes)
+        var buffer = ArrayPool<byte>.Shared.Rent(ReadBufferSize);
+        try
         {
-            var remaining = (int)Math.Min(buffer.Length, MaxRawBytes - memory.Length);
-            var read = await stream
-                .ReadAsync(buffer.AsMemory(0, remaining), cancellationToken)
-                .ConfigureAwait(false);
-            if (read == 0)
-                break;
+            using var memory = new MemoryStream();
+            while (memory.Length < MaxRawBytes)
+            {
+                var remaining = (int)Math.Min(ReadBufferSize, MaxRawBytes - memory.Length);
+                var read = await stream
+                    .ReadAsync(buffer.AsMemory(0, remaining), cancellationToken)
+                    .ConfigureAwait(false);
+                if (read == 0)
+                    break;
 
-            memory.Write(buffer, 0, read);
+                memory.Write(buffer, 0, read);
+            }
+
+            return memory.ToArray();
         }
-
-        return memory.ToArray();
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buffer);
+        }
     }
 
     /// <summary>功能作用：按响应头 charset 解码字节；未声明或声明了未知编码时回退 UTF-8。</summary>

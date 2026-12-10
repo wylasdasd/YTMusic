@@ -13,7 +13,7 @@
 详见 [`../AGENTS.md`](../AGENTS.md) 各项目职责表。
 
 ## 技术架构
-- **框架**: .NET 10 Blazor MAUI (跨平台桌面/移动端)。
+- **框架**: .NET 11 Blazor MAUI (跨平台桌面/移动端)。
 - **UI 组件**: MudBlazor。
 - **服务导向**: 核心逻辑封装在服务类中（例如 `MusicPlayerService`）。
 

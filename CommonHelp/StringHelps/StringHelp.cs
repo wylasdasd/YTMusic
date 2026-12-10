@@ -23,8 +23,8 @@ public static class StringHelp
         if (string.IsNullOrEmpty(text))
             return 0;
 
-        // 默认按逻辑行计数（\r\n、\r、\n 均识别，无分配），避免 Windows 下按 \r\n Split 数错纯 \n 文本
-        if (lineSeparator is null)
+        // 默认按逻辑行计数（\r\n、\r、\n 均识别，无分配），避免 Windows 下按 \r\n Split 数错纯 \n 文本；空串分隔符同样回退逻辑行防止死循环
+        if (string.IsNullOrEmpty(lineSeparator))
             return (int)CountLogicalLines(text);
 
         // 自定义分隔符：无分配顺序计数
@@ -63,8 +63,7 @@ public static class StringHelp
     public static (long Lines, long Count) CountFileLinesAndChars(string filePath, Encoding? encoding = null)
     {
         var text = FileHelp.ReadAllText(filePath, encoding ?? Encoding.UTF8);
-        var count = encoding is null ? text.Length : encoding.GetByteCount(text);
-        return (CountLogicalLines(text), count);
+        return (CountLogicalLines(text), CountCharacters(text, encoding));
     }
 
     /// <summary>
@@ -76,7 +75,7 @@ public static class StringHelp
     public static long CountFileCharacters(string filePath, Encoding? encoding = null)
     {
         var text = FileHelp.ReadAllText(filePath, encoding ?? Encoding.UTF8);
-        return encoding is null ? text.Length : encoding.GetByteCount(text);
+        return CountCharacters(text, encoding);
     }
 
     /// <summary>

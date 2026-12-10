@@ -54,8 +54,11 @@ public static class EnumHelp
     /// <returns>键为枚举整数值、值为描述或名称的字典。</returns>
     public static Dictionary<int, string> ToDictionary<TEnum>() where TEnum : struct, Enum
     {
-        return Enum.GetValues<TEnum>()
-            .ToDictionary(e => Convert.ToInt32(e), e => GetDescription(e));
+        var entries = EnumMetadata<TEnum>.Entries;
+        var dict = new Dictionary<int, string>(entries.Length);
+        foreach (var entry in entries)
+            dict[entry.IntValue] = entry.Description;
+        return dict;
     }
 
     /// <summary>
@@ -65,13 +68,18 @@ public static class EnumHelp
     /// <returns><see cref="EnumItemDetail"/> 列表。</returns>
     public static List<EnumItemDetail> GetList<TEnum>() where TEnum : struct, Enum
     {
-        return Enum.GetValues<TEnum>()
-            .Select(e => new EnumItemDetail
+        var entries = EnumMetadata<TEnum>.Entries;
+        var list = new List<EnumItemDetail>(entries.Length);
+        foreach (var entry in entries)
+        {
+            list.Add(new EnumItemDetail
             {
-                Value = Convert.ToInt32(e),
-                Name = e.ToString(),
-                Description = GetDescription(e)
-            }).ToList();
+                Value = entry.IntValue,
+                Name = entry.Name,
+                Description = entry.Description
+            });
+        }
+        return list;
     }
 
     /// <summary>
@@ -85,15 +93,42 @@ public static class EnumHelp
         if (string.IsNullOrEmpty(description))
             return null;
 
-        foreach (var field in typeof(TEnum).GetFields(BindingFlags.Public | BindingFlags.Static))
+        return EnumMetadata<TEnum>.ByDescriptionOrName.TryGetValue(description, out var value)
+            ? value
+            : null;
+    }
+
+    private static class EnumMetadata<TEnum> where TEnum : struct, Enum
+    {
+        internal readonly record struct Entry(TEnum Value, int IntValue, string Name, string Description);
+
+        internal static readonly Entry[] Entries = BuildEntries();
+        internal static readonly Dictionary<string, TEnum> ByDescriptionOrName = BuildLookup(Entries);
+
+        private static Entry[] BuildEntries()
         {
-            var attribute = field.GetCustomAttribute<DescriptionAttribute>();
-            if ((attribute != null && attribute.Description == description) || field.Name == description)
+            var fields = typeof(TEnum).GetFields(BindingFlags.Public | BindingFlags.Static);
+            var list = new Entry[fields.Length];
+            for (var i = 0; i < fields.Length; i++)
             {
-                return (TEnum?)field.GetValue(null);
+                var field = fields[i];
+                var value = (TEnum)field.GetValue(null)!;
+                var desc = field.GetCustomAttribute<DescriptionAttribute>()?.Description ?? field.Name;
+                list[i] = new Entry(value, Convert.ToInt32(value), field.Name, desc);
             }
+            return list;
         }
-        return null;
+
+        private static Dictionary<string, TEnum> BuildLookup(Entry[] entries)
+        {
+            var map = new Dictionary<string, TEnum>(entries.Length * 2, StringComparer.Ordinal);
+            foreach (var entry in entries)
+            {
+                map.TryAdd(entry.Description, entry.Value);
+                map.TryAdd(entry.Name, entry.Value);
+            }
+            return map;
+        }
     }
 }
 

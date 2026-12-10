@@ -25,6 +25,22 @@ public static class HttpErrorHelp
     }
 
     /// <summary>
+    /// 功能作用：拼接 HTTP 失败说明并附完整响应正文（用于对用户展示「原文」，不做 JSON 字段裁剪）。
+    /// </summary>
+    /// <param name="prefix">业务前缀。</param>
+    /// <param name="code">HTTP 状态码。</param>
+    /// <param name="responseText">响应正文。</param>
+    /// <returns>「prefix：HTTP 状态码」与正文，正文为空时仅状态行。</returns>
+    public static string FormatFailureWithRawBody(string prefix, HttpStatusCode code, string responseText)
+    {
+        var statusLine = $"{prefix}：HTTP {(int)code}";
+        if (string.IsNullOrWhiteSpace(responseText))
+            return statusLine + "。";
+
+        return $"{statusLine}\n\n{responseText.Trim()}";
+    }
+
+    /// <summary>
     /// 功能作用：按 InnerException 深度拼接异常链消息，跳过空消息与相邻重复；全部为空时返回异常类型名。
     /// </summary>
     /// <param name="ex">起始异常。</param>

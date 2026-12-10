@@ -94,7 +94,7 @@
 ## 2026-06-07: `Directory.Build.props` 不得放在仓库根目录
 - **决策**:
   - 设计时单 TFM 限制仅放在 `YTMusic/Directory.Build.props`。
-  - `CommonHelp` 保持 `net10.0`，不被设计时 `TargetFrameworks` 污染。
+  - `CommonHelp` 保持 `net11.0`，不被设计时 `TargetFrameworks` 污染。
 - **依据**:
   - VS 重新加载后根目录 `Directory.Build.props` 导致 `CommonHelp` 仅 windows TFM，Android 构建 NU1201。
 
