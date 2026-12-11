@@ -366,3 +366,6 @@ FodyWeavers.xsd
 /CommonHelp/.git/
 /CommonHelp/.gitignore
 /CommonHelp/.gitattributes
+
+# AIRouter local artifacts (edit checkpoints, command logs)
+.airouter

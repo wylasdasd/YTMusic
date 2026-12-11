@@ -1,8 +1,15 @@
 <Project Sdk="Microsoft.NET.Sdk.Razor">
 
     <PropertyGroup>
-        <TargetFrameworks>net11.0-android;net11.0-ios;net11.0-maccatalyst</TargetFrameworks>
-        <TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('windows'))">$(TargetFrameworks);net11.0-windows10.0.19041.0</TargetFrameworks>
+        <!-- 记录是否通过 -f 显式指定框架，避免下面的默认值影响多目标列表 -->
+        <_YtmExplicitFramework>$(TargetFramework)</_YtmExplicitFramework>
+
+        <TargetFrameworks Condition="'$(_YtmExplicitFramework)' == ''">net11.0-android;net11.0-ios;net11.0-maccatalyst</TargetFrameworks>
+        <TargetFrameworks Condition="'$(_YtmExplicitFramework)' == '' and $([MSBuild]::IsOSPlatform('windows'))">$(TargetFrameworks);net11.0-windows10.0.19041.0</TargetFrameworks>
+
+        <!-- Windows 本机默认单目标启动：dotnet run / F5 无需 -f；显式 -f 仍可构建任意平台 -->
+        <TargetFramework Condition="'$(_YtmExplicitFramework)' == '' and $([MSBuild]::IsOSPlatform('windows'))">net11.0-windows10.0.19041.0</TargetFramework>
+        <TargetFrameworks Condition="'$(_YtmExplicitFramework)' == '' and $([MSBuild]::IsOSPlatform('windows'))"></TargetFrameworks>
 
         <!-- Note for MacCatalyst:
             The default runtime is maccatalyst-x64, except in Release config, in which case the default is maccatalyst-x64;maccatalyst-arm64.
@@ -74,7 +81,7 @@
         <MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#512BD4" />
 
         <!-- Splash Screen -->
-        <MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#ffffff" BaseSize="128,128" />
+        <MauiSplashScreen Include="Resources\AppIcon\appiconfg.svg" Color="#ffffff" BaseSize="128,128" />
 
         <!-- Images -->
         <MauiImage Include="Resources\Images\*" />
@@ -91,6 +98,8 @@
         <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
         <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
         <PackageReference Include="Microsoft.AspNetCore.Components.WebView.Maui" Version="$(MauiVersion)" />
+        <!-- MAUI 11.0.0 的 Resizetizer 处理含 <filter> 的 SVG 会崩（dotnet/maui#38319），11.0.10 起已修复；保留显式引用来覆盖传递版本 -->
+        <PackageReference Include="Microsoft.Maui.Resizetizer" Version="11.0.10" />
         <PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="11.0.1" />
         <PackageReference Include="MudBlazor" Version="9.0.0" />
         <PackageReference Include="YoutubeExplode" Version="6.6.3" />

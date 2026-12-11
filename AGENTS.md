@@ -143,6 +143,7 @@ memory-bank/（决策、进度、播放架构文档）
 - 若可执行文件被占用（VS 正在调试），使用临时输出验证：
   - `dotnet build YTMusic/YTMusic.csproj -c Debug -f net11.0-windows10.0.19041.0 -o YTMusic/bin/Debug/net11.0-windows10.0.19041.0/win-x64-temp`
 - 设计时 TFM 限制仅在 `YTMusic/Directory.Build.props`；**不要**在仓库根放 `Directory.Build.props`。
+- `YTMusic.csproj` 显式固定 `Microsoft.Maui.Resizetizer` 为 `11.0.10`：MAUI 11.0.0 处理含 `<filter>` 的 SVG 会崩（dotnet/maui#38319），升级 MAUI 时勿删除该引用。
 
 ---
 

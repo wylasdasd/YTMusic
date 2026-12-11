@@ -1,20 +1,9 @@
 <?xml version="1.0" encoding="UTF-8" standalone="no"?>
 <!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
-	<defs>
-		<filter id="shadow" x="-50%" y="-50%" width="200%" height="200%">
-			<feGaussianBlur in="SourceAlpha" stdDeviation="15" />
-			<feOffset dx="0" dy="15" result="offsetblur" />
-			<feFlood flood-color="#000" flood-opacity="0.3" />
-			<feComposite in2="offsetblur" operator="in" />
-			<feMerge>
-				<feMergeNode />
-				<feMergeNode in="SourceGraphic" />
-			</feMerge>
-		</filter>
-	</defs>
-
-	<rect x="50" y="50" width="924" height="924" rx="200" ry="200" fill="#fff" filter="url(#shadow)" />
+	<rect x="40" y="58" width="944" height="944" rx="210" ry="210" fill="#000" fill-opacity="0.08" />
+	<rect x="46" y="62" width="932" height="932" rx="204" ry="204" fill="#000" fill-opacity="0.12" />
+	<rect x="50" y="50" width="924" height="924" rx="200" ry="200" fill="#fff" />
 
 	<circle cx="512" cy="512" r="412" fill="#d32f2f" />
 	<circle cx="512" cy="512" r="290" fill="none" stroke="#e0e0e0" stroke-width="15" />

@@ -1,5 +1,15 @@
 # 决策日志 (Decision Log)
 
+## 2026-12-11: 全仓库升级到 .NET 11，并固定 Resizetizer 11.0.10
+
+- **决策**:
+  - 所有项目 TFM 从 `net10.0` 升到 `net11.0`；与 .NET 版本挂钩的包统一到 `11.0.1`（`Microsoft.Data.Sqlite`、`Microsoft.Extensions.*`、`Serilog.Extensions.Logging`），`SQLitePCLRaw.bundle_e_sqlite3` 升到 `3.0.5`（`Microsoft.Data.Sqlite 11.0.1` 的最低要求）。
+  - `YTMusic.csproj` 显式固定 `Microsoft.Maui.Resizetizer` 为 `11.0.10`，覆盖 MAUI 11.0.0 的传递版本；升级 MAUI 版本时勿删除该引用。
+- **依据**:
+  - MAUI 11.0.0 的 Resizetizer 处理含 `<filter>` 的 SVG（`appiconfg.svg`、`splash.svg`）会抛 `MissingMethodException: SKImageFilter.CreateMatrixConvolution`，导致构建失败；该回归在 11.0.10 修复（dotnet/maui#38319）。
+  - 保留原 SVG 视觉效果的代价远低于改写图标资源。
+- **相关文件**: 全部 `*.csproj`、`YTMusic/Directory.Build.props`、`.vscode/`、`README.md`、`AGENTS.md`、`memory-bank/systemPatterns.md`。
+
 ## 2026-10-27: 废除 YouTube 视频本地下载，仅保留在线播放与音频下载
 
 - **决策**:
